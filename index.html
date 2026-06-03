@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackjack 5 Spieler</title>
+<style>
+body{font-family:Arial;background:#0b6623;color:#fff;text-align:center;margin:0;padding:20px}
+.panel{background:#222;padding:15px;border-radius:10px;margin:10px auto;max-width:1000px}
+.player{display:inline-block;background:#333;padding:10px;margin:5px;border-radius:8px;min-width:140px}
+.active{background:gold;color:black}
+.card{display:inline-block;background:white;color:black;padding:10px;margin:3px;border-radius:8px}
+button,input,select{padding:8px;margin:4px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+
+<h1>🃏 Blackjack Casino</h1>
+
+<div class="panel">
+<button onclick="adminLogin()">🔧 Admin Panel</button>
+</div>
+
+<div id="playersTop" class="panel"></div>
+
+<div class="panel">
+<h2 id="turnInfo"></h2>
+<div id="cards"></div>
+<p>Punkte: <span id="score">0</span></p>
+<button onclick="hit()">Hit</button>
+<button onclick="stand()">Stand</button>
+</div>
+
+<div id="adminPanel" class="panel hidden">
+<h2>Admin Panel</h2>
+<p>Passwort: 3120 (Demo)</p>
+
+<select id="selectedPlayer"></select>
+<input type="number" id="coinAmount" value="100">
+
+<button onclick="addCoins()">Coins +</button>
+<button onclick="removeCoins()">Coins -</button>
+<button onclick="setCoins()">Coins setzen</button>
+<button onclick="kickPlayer()">Spieler kicken</button>
+
+<div id="adminPlayers"></div>
+</div>
+
+<script>
+let players=[
+{name:"Spieler 1",coins:1000,wins:0,losses:0,hand:[]},
+{name:"Spieler 2",coins:1000,wins:0,losses:0,hand:[]},
+{name:"Spieler 3",coins:1000,wins:0,losses:0,hand:[]},
+{name:"Spieler 4",coins:1000,wins:0,losses:0,hand:[]},
+{name:"Spieler 5",coins:1000,wins:0,losses:0,hand:[]}
+];
+
+let currentPlayer=0;
+let dealer={hand:[]};
+let deck=[];
+
+function createDeck(){
+deck=[];
+const c=["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+for(let i=0;i<4;i++) for(let x of c) deck.push(x);
+deck.sort(()=>Math.random()-0.5);
+}
+function draw(){return deck.pop();}
+function value(c){if(c==="A") return 11;if(["J","Q","K"].includes(c)) return 10;return Number(c);}
+function scoreHand(h){
+let t=0,a=0;
+h.forEach(c=>{t+=value(c);if(c==="A")a++;});
+while(t>21&&a){t-=10;a--;}
+return t;
+}
+
+function renderPlayers(){
+playersTop.innerHTML=players.map((p,i)=>`
+<div class="player ${i===currentPlayer?'active':''}">
+<b>${p.name}</b><br>
+💰 ${p.coins}<br>
+🏆 ${p.wins}
+</div>`).join("");
+}
+
+function renderAdmin(){
+selectedPlayer.innerHTML=players.map(p=>`<option>${p.name}</option>`).join("");
+adminPlayers.innerHTML=players.map(p=>
+`<div>${p.name} | 💰 ${p.coins} | 🏆 ${p.wins} | ❌ ${p.losses}</div>`
+).join("");
+}
+
+function adminLogin(){
+const pw=prompt("Admin Passwort");
+if(pw==="3120"){
+adminPanel.classList.remove("hidden");
+renderAdmin();
+}else alert("Falsches Passwort");
+}
+
+function getPlayer(){
+return players.find(p=>p.name===selectedPlayer.value);
+}
+function addCoins(){let p=getPlayer(); if(!p)return; p.coins+=Number(coinAmount.value); renderAdmin(); renderPlayers();}
+function removeCoins(){let p=getPlayer(); if(!p)return; p.coins=Math.max(0,p.coins-Number(coinAmount.value)); renderAdmin(); renderPlayers();}
+function setCoins(){let p=getPlayer(); if(!p)return; p.coins=Number(coinAmount.value); renderAdmin(); renderPlayers();}
+function kickPlayer(){
+let idx=players.findIndex(p=>p.name===selectedPlayer.value);
+if(idx>=0){players.splice(idx,1); if(currentPlayer>=players.length) currentPlayer=0; renderAdmin(); renderPlayers();}
+}
+
+function startRound(){
+createDeck();
+players.forEach(p=>p.hand=[draw(),draw()]);
+dealer.hand=[draw(),draw()];
+currentPlayer=0;
+showPlayer();
+}
+
+function showPlayer(){
+if(players.length===0) return;
+renderPlayers();
+let p=players[currentPlayer];
+turnInfo.innerText=p.name+" ist dran";
+cards.innerHTML=p.hand.map(c=>`<span class="card">${c}</span>`).join("");
+score.innerText=scoreHand(p.hand);
+}
+
+function hit(){
+let p=players[currentPlayer];
+p.hand.push(draw());
+showPlayer();
+if(scoreHand(p.hand)>21) nextPlayer();
+}
+
+function stand(){nextPlayer();}
+
+function nextPlayer(){
+currentPlayer++;
+if(currentPlayer>=players.length){dealerTurn();return;}
+showPlayer();
+}
+
+function dealerTurn(){
+while(scoreHand(dealer.hand)<17) dealer.hand.push(draw());
+let d=scoreHand(dealer.hand);
+
+players.forEach(p=>{
+let s=scoreHand(p.hand);
+if(s>21){p.losses++; p.coins=Math.max(0,p.coins-100);}
+else if(d>21 || s>d){p.wins++; p.coins+=100;}
+else if(s<d){p.losses++; p.coins=Math.max(0,p.coins-100);}
+});
+alert("Runde beendet. Dealer: "+d);
+renderPlayers();
+renderAdmin();
+startRound();
+}
+
+startRound();
+</script>
+</body>
+</html>
